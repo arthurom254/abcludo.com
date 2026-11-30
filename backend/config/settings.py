@@ -1,0 +1,76 @@
+import os
+import sys
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
+DEBUG = os.environ.get("DEBUG", "1") == "1"
+ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
+REDIS_URL = os.environ.get("REDIS_URL", "")
+# the Vite dev server proxies /api, so its origin must be trusted for CSRF (set your real origin in production)
+CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "https://milk.softspin.co.ke,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173").split(",")
+
+INSTALLED_APPS = [
+    "daphne", "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
+    "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
+    "channels", "accounts", "ledger", "game",
+]
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+]
+TEMPLATES = [{
+    "BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True,
+    "OPTIONS": {"context_processors": [
+        "django.template.context_processors.request", "django.contrib.auth.context_processors.auth",
+        "django.contrib.messages.context_processors.messages"]},
+}]
+ROOT_URLCONF = "config.urls"
+ASGI_APPLICATION = "config.asgi.application"
+AUTH_USER_MODEL = "accounts.User"
+USE_TZ = True
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "static"
+WHITENOISE_USE_FINDERS = DEBUG
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+DATABASES = {"default": {
+    "ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3",
+    "OPTIONS": {"timeout": 30}, "TEST": {"NAME": BASE_DIR / "test.sqlite3"},
+}}
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+CHANNEL_LAYERS = {"default": (
+    {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [REDIS_URL]}}
+    if REDIS_URL else {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+)}
+AUTH_PASSWORD_VALIDATORS = [{"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 6}}]
+if "test" in sys.argv:
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]  # fast hashing, tests only
+
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
+
+# --- coins (ledger app) ---
+SIGNUP_COINS = int(os.environ.get("SIGNUP_COINS", 10))  # free coins on register
+COIN_PRICE_KES = 10  # price of one coin
+BUY_LIMITS = {"min": 1, "max": 10000, "max_pending": 3}
+
+# --- game app ---
+LUDO = {
+    "STAKES": [1, 2, 5, 10], "MAX_STAKE": 1000, "RAKE_PERCENT": 0,
+    "QUICK_SECONDS": 300,      # default length of a quick match (played time, paused time does not count)
+    "QUICK_OVERTIME": 30,       # seconds added each time a quick match ends level
+    "QUICK_MINUTES": [3, 5, 10], 
+    "MAX_QUICK_MINUTES": 30,  # public choices / the most a private room may pick
+    "TURN_SECONDS": 15,        # time to roll or pick a piece before the server plays for you
+    "DISCONNECT_GRACE": 6,     # seconds before a bot covers a dropped player
+    "ABANDON": 600,            # nobody connected this long: cancel and refund (until then the game just waits)
+    "DICE_HOLD": 1.8, "CUT_HOLD": 2.6, "PASS_HOLD": 1.0, "START_COUNT": 3, "OVER_KEEP": 45,
+}

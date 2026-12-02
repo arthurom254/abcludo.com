@@ -5,11 +5,13 @@ import { pack, unpack } from "../lib/codec";
 export function useSocket(user) {
   const [state, setState] = useState(null);
   const [ready, setReady] = useState(false);
+  const [answered, setAnswered] = useState(false); // the server has said yes or no to "do I have a game?" at least once
   const [chat, setChat] = useState([]);
   const [typing, setTyping] = useState({});
   const [reactions, setReactions] = useState([]);
   const [error, setError] = useState("");
   const socket = useRef(null);
+  const leaveTimer = useRef(0);
   const userId = user?.id;
 
   useEffect(() => {
@@ -23,8 +25,9 @@ export function useSocket(user) {
       ws.onopen = () => ws.send(pack({ type: "resume" }));
       ws.onmessage = (e) => {
         const m = unpack(e.data);
-        if (m.type === "state") (setState(m), setReady(true));
-        else if (m.type === "idle") (setState(null), setChat([]), setReady(true));
+        if (m.type === "state" || m.type === "idle") clearTimeout(leaveTimer.current);
+        if (m.type === "state") (setState(m), setReady(true), setAnswered(true));
+        else if (m.type === "idle") (setState(null), setChat([]), setReady(true), setAnswered(true));
         else if (m.type === "history") setChat(m.log);
         else if (m.type === "chat") setChat((c) => [...c.slice(-39), m]);
         else if (m.type === "error") setError(m.msg);
@@ -48,11 +51,24 @@ export function useSocket(user) {
       clearTimeout(timer);
       socket.current?.close();
       setState(null);
+      setAnswered(false);
     };
   }, [userId]);
 
   const send = useCallback((msg) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(pack(msg));
   }, []);
-  return { state, ready, send, chat, typing, reactions, error, clearError: () => setError("") };
+  /** Leave the game. If the server does not answer in two seconds (a dead or stuck connection) go back to the lobby anyway
+   *  and reconnect, which asks the server again what game, if any, this player is in. The button can never hang. */
+  const leave = useCallback(() => {
+    send({ type: "leave" });
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(() => {
+      setState(null);
+      setChat([]);
+      socket.current?.close();
+    }, 2000);
+  }, [send]);
+
+  return { state, ready, answered, send, leave, chat, typing, reactions, error, clearError: () => setError("") };
 }

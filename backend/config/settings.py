@@ -8,7 +8,7 @@ DEBUG = os.environ.get("DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 REDIS_URL = os.environ.get("REDIS_URL", "")
 # the Vite dev server proxies /api, so its origin must be trusted for CSRF (set your real origin in production)
-CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "https://milk.softspin.co.ke,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173").split(",")
+CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173").split(",")
 
 INSTALLED_APPS = [
     "daphne", "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
@@ -67,8 +67,7 @@ LUDO = {
     "STAKES": [1, 2, 5, 10], "MAX_STAKE": 1000, "RAKE_PERCENT": 0,
     "QUICK_SECONDS": 300,      # default length of a quick match (played time, paused time does not count)
     "QUICK_OVERTIME": 30,       # seconds added each time a quick match ends level
-    "QUICK_MINUTES": [3, 5, 10], 
-    "MAX_QUICK_MINUTES": 30,  # public choices / the most a private room may pick
+    "QUICK_MINUTES": [3, 5, 10], "MAX_QUICK_MINUTES": 30,  # public choices / the most a private room may pick
     "TURN_SECONDS": 15,        # time to roll or pick a piece before the server plays for you
     "DISCONNECT_GRACE": 6,     # seconds before a bot covers a dropped player
     "ABANDON": 600,            # nobody connected this long: cancel and refund (until then the game just waits)

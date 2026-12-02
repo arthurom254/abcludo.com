@@ -1,6 +1,7 @@
 import asyncio
 import time
-from unittest.mock import patch
+import random
+from unittest.mock import AsyncMock, patch
 
 import fakeredis.aioredis
 from asgiref.sync import sync_to_async
@@ -299,6 +300,121 @@ class LiveCase(TransactionTestCase):
         self.assertEqual((await self.until(second, "state"))["id"], room_id)  # put back into the game they are already in
         self.assertEqual(await self.balance(self.users[0]), 8)
         self.assertEqual(len(ludo.ROOMS), 1)
+
+    async def test_one_failed_save_must_not_kill_the_match(self):
+        a, b = [await self.connect(u) for u in self.users[:2]]
+        await self.join([a, b], mode="classic", size=2, stake=0)
+        await self.until(a, "state", lambda m: m["status"] == "playing")
+        room = next(iter(ludo.ROOMS.values()))
+        with patch("game.ludo.store.save", side_effect=RuntimeError("database is locked")):
+            room.dirty, room.saved = True, 0
+            await asyncio.sleep(0.4)
+        self.assertIn(room.id, ludo.ROOMS)  # the room survived the failed tick...
+        self.assertTrue(room.dirty)  # ...and will try to save again
+        await self.until(a, "state", lambda m: m["status"] == "playing")  # and the game is still being served
+
+    async def lose_memory(self, room):
+        """What a crash or a move to another process looks like: the saved game is in the database, memory knows nothing."""
+        await store.save(room)
+        with patch("game.ludo.store.unseat", new=AsyncMock()), patch("game.ludo.store.drop", new=AsyncMock()):
+            room.task.cancel()
+            await asyncio.sleep(0.1)
+        ludo.ROOMS.clear(), ludo.WHERE.clear()
+
+    async def test_signing_in_again_first_retrieves_a_game_that_memory_has_lost(self):
+        a, b = [await self.connect(u) for u in self.users[:2]]
+        await self.join([a, b], mode="classic", size=2, stake=0)
+        await self.until(a, "state", lambda m: m["status"] == "playing")
+        room = next(iter(ludo.ROOMS.values()))
+        await self.lose_memory(room)
+        await a.disconnect()
+        again = await self.connect(self.users[0])
+        await self.send(again, type="resume")
+        s = await self.until(again, "state")
+        self.assertEqual((s["id"], s["status"], s["you"]), (room.id, "playing", 0))
+
+    async def test_a_player_with_a_seat_cannot_start_another_game_even_if_memory_forgot_the_first(self):
+        a, b = [await self.connect(u) for u in self.users[:2]]
+        await self.join([a, b], mode="classic", size=2, stake=0)
+        await self.until(a, "state", lambda m: m["status"] == "playing")
+        room = next(iter(ludo.ROOMS.values()))
+        await self.lose_memory(room)
+        fresh = await self.connect(self.users[0])
+        await self.send(fresh, type="join", mode="quick", size=4, stake=0)  # tries to start something new
+        self.assertEqual((await self.until(fresh, "state"))["id"], room.id)  # gets the old game back instead
+        self.assertEqual(len(ludo.ROOMS), 1)
+
+    async def test_a_connection_that_outlived_its_room_can_start_a_new_game(self):
+        ludo.CFG["OVER_KEEP"] = 0.3
+        a, b = [await self.connect(u) for u in self.users[:2]]
+        await self.join([a, b], mode="classic", size=2, stake=0)
+        await self.until(a, "state", lambda m: m["status"] == "playing")
+        room = next(iter(ludo.ROOMS.values()))
+        room.pieces[0], room.turn, room.phase, room.dice, room.legal, room.hold = [56, 56, 56, 55], 0, "move", 1, [3], 0
+        await self.until(a, "state", lambda m: m["status"] == "over")
+        for _ in range(100):
+            if room.id not in ludo.ROOMS:
+                break
+            await asyncio.sleep(0.05)
+        await self.send(a, type="join", mode="classic", size=2, stake=0)
+        self.assertNotEqual((await self.until(a, "state", lambda m: m["id"] != room.id))["id"], room.id)  # used to be ignored
+
+    async def test_reconnecting_in_any_order_always_ends_with_the_player_back_in_their_seat(self):
+        comms = [await self.connect(u) for u in self.users[:3]]
+        await self.join(comms, mode="classic", size=3, stake=0)
+        await self.until(comms[0], "state", lambda m: m["status"] == "playing")
+        room, mine, rng = next(iter(ludo.ROOMS.values())), [comms[0]], random.Random(5)
+        for _ in range(10):
+            if rng.random() < 0.5:  # the new connection arrives before the old one is noticed gone
+                new = await self.connect(self.users[0])
+                await self.send(new, type="resume")
+                await self.until(new, "state")
+                await mine.pop().disconnect()
+            else:  # the old one drops, sometimes long enough for a bot to take over, then they come back
+                await mine.pop().disconnect()
+                await asyncio.sleep(rng.choice([0, 0.05, 0.45]))
+                new = await self.connect(self.users[0])
+                await self.send(new, type="resume")
+                await self.until(new, "state")
+            mine.append(new)
+        s = await self.until(mine[0], "state", lambda m: m["players"][0]["online"] and not m["players"][0]["away"])
+        self.assertEqual((s["you"], room.players[0]["conns"], room.players[0]["online"]), (0, 1, True))
+
+    async def test_sign_in_reports_whether_there_is_a_live_game_to_go_back_to(self):
+        a = await self.connect(self.users[0])
+        client = Client()
+        await sync_to_async(client.force_login)(self.users[0])
+        self.assertFalse((await sync_to_async(client.get)("/api/me")).json()["user"]["game"])
+        await self.send(a, type="join", mode="classic", size=3, stake=0)
+        await self.until(a, "state")
+        self.assertTrue((await sync_to_async(client.get)("/api/me")).json()["user"]["game"])
+        await self.send(a, type="leave")
+        await self.until(a, "idle")
+        self.assertFalse((await sync_to_async(client.get)("/api/me")).json()["user"]["game"])
+
+    async def test_the_back_button_on_a_closed_room_always_returns_to_the_lobby(self):
+        a, b = [await self.connect(u) for u in self.users[:2]]
+        await self.join([a, b], mode="classic", size=2, stake=2)
+        await self.until(a, "state", lambda m: m["status"] == "playing")
+        room = next(iter(ludo.ROOMS.values()))
+        await room.cancel()  # e.g. the match was abandoned or everybody else left
+        await self.until(a, "state", lambda m: m["status"] == "cancelled")
+        await self.send(a, type="leave")
+        await self.until(a, "idle")  # the button works...
+        self.assertEqual(await self.balance(self.users[0]), 10)  # ...and the stake came back
+        await self.send(a, type="join", mode="classic", size=2, stake=0)
+        await self.until(a, "state", lambda m: m["status"] == "waiting")  # and they can start something new
+
+    async def test_a_second_tab_left_holding_a_room_the_player_already_left_is_never_stuck(self):
+        tab1, tab2 = await self.connect(self.users[0]), await self.connect(self.users[0])
+        await self.send(tab1, type="join", mode="classic", size=3, stake=0)
+        room_id = (await self.until(tab1, "state"))["id"]
+        await self.send(tab2, type="resume")
+        self.assertEqual((await self.until(tab2, "state"))["id"], room_id)  # both tabs are in the same room
+        await self.send(tab1, type="leave")
+        await self.until(tab1, "idle")
+        await self.send(tab2, type="leave")  # used to be ignored for ever: the Back button did nothing
+        await self.until(tab2, "idle")
 
     async def test_a_player_who_leaves_mid_game_loses_the_match_to_the_one_left(self):
         a, b = [await self.connect(u) for u in self.users[:2]]

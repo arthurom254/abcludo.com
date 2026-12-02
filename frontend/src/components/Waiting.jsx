@@ -4,7 +4,7 @@ import Lineup from "./Lineup";
 import Logo from "./Logo";
 
 /** The room shown until it is full. A private room shows its code and a share link. */
-export default function Waiting({ state, send }) {
+export default function Waiting({ state, onLeave }) {
   const [copied, setCopied] = useState(false);
   const link = `${location.origin}/join/${state.code}`;
   const text = `Join my Ludo game! Code ${state.code}: ${link}`;
@@ -12,7 +12,7 @@ export default function Waiting({ state, send }) {
   return (
     <main className="page">
       <header className="top">
-        <button className="plain" onClick={() => send({ type: "leave" })}>‹ Leave</button>
+        <button className="plain" onClick={onLeave}>‹ Leave</button>
         <h1><Logo />{state.mode === "quick" && <small className="tag">Quick</small>}</h1>
       </header>
       <section className="card center">

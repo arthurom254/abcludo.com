@@ -21,8 +21,9 @@ export const Route = createRootRoute({
  *  Signed-in players with a live game are put straight back in it. */
 function Guard() {
   const { user } = useAuth();
-  const { state } = useGame();
+  const { state, answered } = useGame();
   if (user === undefined) return <p className="splash">Loading…</p>;
   if (!user) return <AuthScreen />;
+  if (user.game && !state && !answered) return <p className="splash">Resuming your game…</p>; // retrieve first: never flash the lobby
   return state ? <RoomView /> : <Outlet />; // a live game takes over wherever you are: one game at a time, and coming back puts you in it
 }

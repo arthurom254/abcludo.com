@@ -17,7 +17,7 @@ import TopBar from "./TopBar";
 import WinnerModal from "./WinnerModal";
 
 /** The match: just the board, the players around it, the dice on the table and a few round buttons. */
-export default function Table({ state, send, onAgain }) {
+export default function Table({ state, send, onLeave, onAgain }) {
   const { chat, typing, reactions, ready: online } = useGame();
   const settings = useSettings();
   const scene = useRef(null);
@@ -59,6 +59,12 @@ export default function Table({ state, send, onAgain }) {
     }
   }, [settings.autopilot, playing, state.paused, mine, state.phase, state.rolls, state.turn]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && setPanel(null);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+
   const timers = state.players.flatMap((p, i) => [
     ...(p.drop !== null ? [{ seat: p.seat, kind: "drop", left: p.drop, total: state.grace, id: `drop-${p.seat}` }] : []),
     ...(playing && !state.paused && i === state.turn && !p.away && state.phase !== "pass"
@@ -66,7 +72,7 @@ export default function Table({ state, send, onAgain }) {
       : []),
   ]);
   const headline = state.status === "over" ? "Game over" : state.paused ? "Waiting for players to reconnect…" : mine ? "Your turn now.." : `${who.name} turn now..`;
-  const exit = () => (!playing || confirm("Leave the match? A bot takes your seat and your stake stays in the pot.")) && send({ type: "leave" });
+  const exit = () => (!playing || confirm("Leave the match? A bot takes your seat and your stake stays in the pot.")) && onLeave();
 
   return (
     <main className="scene" ref={scene}>
@@ -88,11 +94,12 @@ export default function Table({ state, send, onAgain }) {
       <TableDice ref={dice} sceneRef={scene} boardRef={board} value={state.dice} rolls={state.rolls} seat={who.seat}
         canThrow={mine && playing && !state.paused && state.phase === "roll" && ready} onThrow={() => send({ type: "roll" })} onSettled={setSettled} />
       {!online && <p className="away" role="status">Reconnecting…</p>}
+      {(panel === "chat" || panel === "react") && <div className="backdrop" onClick={() => setPanel(null)} aria-hidden="true" />}
       {panel === "chat" && <ChatPanel state={state} chat={chat} typing={typing} send={send} onClose={() => setPanel(null)} />}
       {panel === "react" && <ReactionPicker state={state} send={send} onClose={() => setPanel(null)} />}
       {panel === "stats" && <StatsModal state={state} onClose={() => setPanel(null)} />}
       {panel === "bot" && <AutopilotModal onClose={() => setPanel(null)} />}
-      {state.status === "over" && <WinnerModal state={state} onAgain={onAgain} onLeave={() => send({ type: "leave" })} />}
+      {state.status === "over" && <WinnerModal state={state} onAgain={onAgain} onLeave={onLeave} />}
     </main>
   );
 }

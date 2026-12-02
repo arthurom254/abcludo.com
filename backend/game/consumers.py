@@ -4,7 +4,7 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 
 from . import ludo
 from .codec import pack, unpack
-from .ludo import ROOMS, WHERE, JoinError
+from .ludo import JoinError, Seated
 
 
 class LudoConsumer(AsyncWebsocketConsumer):
@@ -42,24 +42,34 @@ class LudoConsumer(AsyncWebsocketConsumer):
         except Exception:
             return await self.close(code=4400)  # text frames and malformed binary are refused
         room, me = self.room, self.me
+        if room and (ludo.ROOMS.get(room.id) is not room or me not in room.players):  # the room ended, or this player is no longer in it (left from another tab): forget it
+            await self.channel_layer.group_discard(room.id, self.channel_name)
+            room = me = self.room = self.me = None
+            if kind not in ("resume", "join", "create", "code"):
+                return await self.send_msg({"type": "idle"})
         idx = room.players.index(me) if room and me in room.players else -1
         if kind in ("resume", "join", "create", "code") and not room:
             try:
-                existing = ROOMS.get(WHERE.get(self.user.pk))
+                existing = await ludo.rejoin(self.user)  # first: is this player already in a live game? then put them back in it
+                if not existing and kind != "resume":
+                    try:
+                        return await self.attach(*await ludo.join_room(self.user, m.get("mode"), m.get("size"), m.get("stake"), m.get("code") if kind == "code" else None, kind == "create", m.get("minutes")))
+                    except Seated:
+                        existing = await ludo.rejoin(self.user)
                 if existing:
                     return await self.attach(existing, next(p for p in existing.players if p["uid"] == self.user.pk))
-                if kind == "resume":
-                    return await self.send_msg({"type": "idle"})
-                joined = await ludo.join_room(self.user, m.get("mode"), m.get("size"), m.get("stake"), m.get("code") if kind == "code" else None, kind == "create", m.get("minutes"))
-                await self.attach(*joined)
+                await self.send_msg({"type": "idle"})
             except JoinError as e:
                 await self.send_msg({"type": "error", "msg": str(e)})
+        elif kind == "leave" and not room:
+            await self.send_msg({"type": "idle"})
         elif not room or idx < 0:
             return
         elif kind == "leave":
             await self.channel_layer.group_discard(room.id, self.channel_name)
             self.room = None
             await room.leave(me)
+            me["conns"] = max(0, me["conns"] - 1)
             await room.push()
             await self.send_msg({"type": "idle"})
         elif kind in ("roll", "move") and room.status == "playing" and room.turn == idx and not room.is_paused and (kind == "move" or time.monotonic() >= room.hold):

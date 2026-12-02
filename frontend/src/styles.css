@@ -8,7 +8,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; margin: 0; }
-body { background: #edd3aa var(--wood); color: var(--ink); font-family: var(--font); -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; background: #edd3aa var(--wood); color: var(--ink); font-family: var(--font); -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid #1f4e94; outline-offset: 2px; }
@@ -190,3 +190,9 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 .logo { display: block; width: auto; }
 .top h1 { display: flex; align-items: center; gap: 8px; justify-content: center; }
 .tag { font-size: .75rem; font-weight: 800; padding: 2px 8px; border-radius: 10px; background: var(--brown); color: #fff8ea; }
+
+input, textarea { -webkit-user-select: text; user-select: text; }
+img { -webkit-user-drag: none; }
+.backdrop { position: absolute; inset: 0; z-index: 5; background: rgba(40, 18, 6, .18); }
+.panel { z-index: 6; }
+.topbar { z-index: 7; }

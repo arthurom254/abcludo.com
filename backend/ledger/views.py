@@ -5,18 +5,7 @@ from accounts.views import body
 
 from . import services
 from .models import BuyRequest
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.views import APIView
-from rest_framework import status, response
 
-class BuyCoins(APIView):
-    permission_classes = [IsAuthenticated]
-    def get(self):
-        return response.Response(status=status.HTTP_200_OK)
-    
-    def post(self):
-        return response.Response(status=status.HTTP_200_OK)
-    
 
 @require_http_methods(["GET", "POST"])
 def buy(request):

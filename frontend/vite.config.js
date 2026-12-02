@@ -8,6 +8,6 @@ const proxy = { "/ws": { target, ws: true }, "/api": target, "/admin": target, "
 export default defineConfig({
   build: { assetsInlineLimit: 16384 }, // the dice images become data URIs: no requests, nothing to wait for
   plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react()],
-  server: { proxy, port: 8002, allowedHosts: ["milk.softspin.co.ke"] },
+  server: { proxy },
   preview: { proxy },
 });

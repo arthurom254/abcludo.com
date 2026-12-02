@@ -29,6 +29,10 @@ class JoinError(Exception):
     pass
 
 
+class Seated(JoinError):
+    """The user already holds a seat in a live game."""
+
+
 class Room:
     """One match. A piece is -1 in the yard, 0..50 on the loop, 51..55 in the home column, 56 home."""
 
@@ -44,6 +48,7 @@ class Room:
         self.played = self.paused = self.gone = self.over_for = 0.0
         self.turn_left, self.hold, self.saved = CFG["TURN_SECONDS"], 0.0, 0.0
         self.paid_out = self.dirty = self.is_paused = False
+        self.last = self.last_push = 0.0
         self.chat = Chat()
         ROOMS[self.id] = self
         self.task = asyncio.create_task(self.run())
@@ -129,11 +134,12 @@ class Room:
 
     async def refund(self, p):
         if self.stake and p["paid"] and not p["refunded"]:
+            await self.pay(p, "refund", {f"escrow:{self.id}": -self.stake, f"user:{p['uid']}": self.stake})  # idempotent, so safe to retry
             p["refunded"] = True
-            await self.pay(p, "refund", {f"escrow:{self.id}": -self.stake, f"user:{p['uid']}": self.stake})
 
     async def leave(self, p):
         WHERE.pop(p["uid"], None)
+        await store.unseat([p["uid"]])
         if self.status == "waiting":
             self.players.remove(p)
             self.count = None
@@ -143,10 +149,7 @@ class Room:
         self.dirty = True
 
     async def cancel(self):
-        self.status = "cancelled"
-        for p in self.players:
-            await self.refund(p)
-        self.dirty = True
+        self.status, self.dirty = "cancelled", True
 
     async def payout(self):
         pot = self.stake * len(self.players)
@@ -159,87 +162,103 @@ class Room:
         self.paid_out, self.dirty = True, True
 
     async def run(self):
-        last = last_push = time.monotonic()
+        self.last = self.last_push = time.monotonic()
         try:
             while True:
                 await asyncio.sleep(TICK)
-                now = time.monotonic()
-                dt, last = now - last, now
-                real = [p for p in self.players if not p["bot"]]
-                live = [p for p in real if p["online"]]
-                for p in real:
-                    p["off"] = 0.0 if p["online"] else p["off"] + dt
-                    p["away"] = not p["online"] and p["off"] >= CFG["DISCONNECT_GRACE"]
-                changed, before = False, self.status
-                if self.status == "waiting":
-                    self.gone = 0.0 if live else self.gone + dt
-                    for p in [p for p in real if p["off"] > 30]:
-                        await self.leave(p)
-                    full = len(self.players) == self.size and all(p["paid"] for p in self.players) and len(live) == self.size
-                    if self.gone > (5 if not self.players else 120):
-                        await self.cancel()
-                    elif full and self.count is None:
-                        self.count = float(CFG["START_COUNT"])
-                    elif self.count is not None:
-                        self.count = self.count - dt if full else None
-                        if self.count is not None and self.count <= 0:
-                            self.status, self.count, self.turn_left, self.dirty = "playing", None, CFG["TURN_SECONDS"], True
-                elif self.status == "playing":
-                    self.is_paused = not live  # a bot covers dropped players, so the game only waits when nobody is here
-                    if not real:
-                        await self.cancel()
-                    elif len(real) == 1:
-                        self.finish([self.players.index(real[0])])  # everyone else left the match
-                    elif self.is_paused:
-                        self.paused += dt
-                        if self.paused > CFG["ABANDON"]:
-                            await self.cancel()
-                    else:
-                        self.paused, self.played = 0.0, self.played + dt
-                        who, mine = self.players[self.turn], self.pieces[self.turn]
-                        auto = who["bot"] or who["away"]
-                        if self.mode == "quick" and self.played >= self.quick_seconds:
-                            scores = [sum(max(0, x) for x in row) for row in self.pieces]  # exact progress, not the rounded percentage
-                            leaders = [i for i, s in enumerate(scores) if s == max(scores)]
-                            if len(leaders) > 1:  # a draw: play on until somebody is ahead
-                                self.quick_seconds += CFG["QUICK_OVERTIME"]
-                                self.note, self.dirty, changed = "Draw! Extra time until someone leads", True, True
-                            else:
-                                self.finish(leaders)
-                        elif self.phase == "pass" and now >= self.hold:
-                            self.turn, self.phase, self.turn_left = (self.turn + 1) % self.size, "roll", CFG["TURN_SECONDS"]
-                            self.hold, self.sixes, changed = now + CFG["PASS_HOLD"], 0, True
-                        elif self.phase in ("roll", "move") and now >= self.hold:
-                            self.turn_left -= dt
-                            if self.phase == "roll" and (auto or self.turn_left <= 0):
-                                self.act("roll")
-                            elif self.phase == "move" and (auto or self.turn_left <= 0 or len({mine[i] for i in self.legal}) == 1):
-                                self.act("move", max(self.legal, key=lambda i: (mine[i] < 0, mine[i])))  # also the only-move autoplay
-                            changed = True
-                elif self.status == "over":
-                    if self.stake and not self.paid_out:
-                        await self.payout()
-                        changed = True
-                    self.over_for += dt
-                    if self.over_for > CFG["OVER_KEEP"]:
+                try:
+                    if await self.tick():
                         break
-                changed = changed or self.status != before
-                if self.dirty and (now - self.saved >= 1 or self.status in ("over", "cancelled")):
-                    self.saved, self.dirty = now, False
-                    await store.save(self)
-                if changed or now - last_push >= 1 or self.status == "cancelled":
-                    last_push = now
-                    await self.push()
-                if self.status == "cancelled":
-                    break
-        except Exception:
-            log.exception("room %s crashed", self.id)
+                except Exception:  # a locked database or a failed payout must never end the match: log it, retry next tick
+                    log.exception("room %s: tick failed, will retry", self.id)
         finally:
             ROOMS.pop(self.id, None)
             for p in self.players:
                 WHERE.pop(p["uid"], None)
-            await store.save(self) if self.status in ("over", "cancelled") else None
-            await store.drop(self)
+            try:
+                await store.unseat([p["uid"] for p in self.players])
+                if self.status in ("over", "cancelled"):
+                    await store.save(self)
+                await store.drop(self)
+            except Exception:
+                log.exception("room %s: cleanup failed", self.id)
+
+    async def tick(self):
+        """One step of the match. Returns True when the room is finished and can be removed."""
+        now = time.monotonic()
+        dt, self.last = now - self.last, now
+        if self.status == "cancelled":  # refunds are retried every tick until they have all gone through
+            for p in self.players:
+                await self.refund(p)
+            await self.push()
+            return all(p["refunded"] or not p["paid"] or not self.stake for p in self.players)
+        real = [p for p in self.players if not p["bot"]]
+        live = [p for p in real if p["online"]]
+        for p in real:
+            p["off"] = 0.0 if p["online"] else p["off"] + dt
+            p["away"] = not p["online"] and p["off"] >= CFG["DISCONNECT_GRACE"]
+        changed, before = False, self.status
+        if self.status == "waiting":
+            self.gone = 0.0 if live else self.gone + dt
+            for p in [p for p in real if p["off"] > 30]:
+                await self.leave(p)
+            full = len(self.players) == self.size and all(p["paid"] for p in self.players) and len(live) == self.size
+            if self.gone > (5 if not self.players else 120):
+                await self.cancel()
+            elif full and self.count is None:
+                self.count = float(CFG["START_COUNT"])
+            elif self.count is not None:
+                self.count = self.count - dt if full else None
+                if self.count is not None and self.count <= 0:
+                    self.status, self.count, self.turn_left, self.dirty = "playing", None, CFG["TURN_SECONDS"], True
+        elif self.status == "playing":
+            self.is_paused = not live  # a bot covers dropped players, so the game only waits when nobody is here
+            if not real:
+                await self.cancel()
+            elif len(real) == 1:
+                self.finish([self.players.index(real[0])])  # everyone else left the match
+            elif self.is_paused:
+                self.paused += dt
+                if self.paused > CFG["ABANDON"]:
+                    await self.cancel()
+            else:
+                self.paused, self.played = 0.0, self.played + dt
+                who, mine = self.players[self.turn], self.pieces[self.turn]
+                auto = who["bot"] or who["away"]
+                if self.mode == "quick" and self.played >= self.quick_seconds:
+                    scores = [sum(max(0, x) for x in row) for row in self.pieces]  # exact progress, not the rounded percentage
+                    leaders = [i for i, s in enumerate(scores) if s == max(scores)]
+                    if len(leaders) > 1:  # a draw: play on until somebody is ahead
+                        self.quick_seconds += CFG["QUICK_OVERTIME"]
+                        self.note, self.dirty, changed = "Draw! Extra time until someone leads", True, True
+                    else:
+                        self.finish(leaders)
+                elif self.phase == "pass" and now >= self.hold:
+                    self.turn, self.phase, self.turn_left = (self.turn + 1) % self.size, "roll", CFG["TURN_SECONDS"]
+                    self.hold, self.sixes, changed = now + CFG["PASS_HOLD"], 0, True
+                elif self.phase in ("roll", "move") and now >= self.hold:
+                    self.turn_left -= dt
+                    if self.phase == "roll" and (auto or self.turn_left <= 0):
+                        self.act("roll")
+                    elif self.phase == "move" and (auto or self.turn_left <= 0 or len({mine[i] for i in self.legal}) == 1):
+                        self.act("move", max(self.legal, key=lambda i: (mine[i] < 0, mine[i])))  # also the only-move autoplay
+                    changed = True
+        elif self.status == "over":
+            if self.stake and not self.paid_out:
+                await self.payout()
+                changed = True
+            self.over_for += dt
+            if self.over_for > CFG["OVER_KEEP"]:
+                return True
+        changed = changed or self.status != before
+        if self.dirty and (now - self.saved >= 1 or self.status in ("over", "cancelled")):
+            self.saved = now  # retries are throttled to one a second; `dirty` stays set until a save really worked
+            await store.save(self)
+            self.dirty = False
+        if changed or now - self.last_push >= 1:
+            self.last_push = now
+            await self.push()
+        return False
 
 
 async def restore_all():
@@ -253,10 +272,23 @@ async def restore_all():
                     Room.restore(state)
 
 
+async def rejoin(user):
+    """The live room this user is in: from memory, otherwise retrieved from the database (after a crash or a restart)."""
+    room = ROOMS.get(WHERE.get(user.pk))
+    if not room:
+        state = await store.live_state(user.pk)
+        if state and state["id"] not in ROOMS:
+            Room.restore(state)
+        room = ROOMS.get(WHERE.get(user.pk))
+        if not room:
+            await store.unseat([user.pk])  # the seat pointed at a game that is gone
+    return room
+
+
 async def join_room(user, mode, size, stake, code=None, create=False, minutes=None):
     """Seat a user in a public match, a private room (create or by code) and charge their stake."""
-    if WHERE.get(user.pk) in ROOMS:
-        raise JoinError("You are already in a game")
+    if await rejoin(user):
+        raise Seated("You are already in a game")
     if code:
         room = next((r for r in ROOMS.values() if r.code == str(code).upper().strip()), None)
         if not room or room.status != "waiting" or room.count is not None or len(room.players) >= room.size:
@@ -278,12 +310,17 @@ async def join_room(user, mode, size, stake, code=None, create=False, minutes=No
     me = {"uid": user.pk, "name": user.nickname, "bot": False, "online": True, "conns": 0, "off": 0.0, "away": False, "paid": False, "refunded": False}
     room.players.append(me)
     WHERE[user.pk] = room.id
+    if not await store.seat(user.pk, room.id):  # another tab or process got there first: the database allows one seat
+        room.players.remove(me)
+        WHERE.pop(user.pk, None)
+        raise Seated("You are already in a game")
     if room.stake:
         try:
             await sync_to_async(ledger.post)(f"stake:{room.id}:{user.pk}", "stake", {f"user:{user.pk}": -room.stake, f"escrow:{room.id}": room.stake})
         except ledger.InsufficientFunds:
             room.players.remove(me)
             WHERE.pop(user.pk, None)
+            await store.unseat([user.pk])
             raise JoinError("Not enough coins for that game") from None
     me["paid"], room.dirty = True, True
     return room, me

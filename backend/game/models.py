@@ -14,3 +14,11 @@ class Match(models.Model):
     version = models.PositiveIntegerField(default=0)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
+
+
+class Seat(models.Model):
+    """Which live match a user is in. The unique user makes "one game at a time" a rule of the database, so it holds
+    across tabs, devices and processes, and a returning player's game can be found even if memory lost it."""
+
+    user_id = models.BigIntegerField(unique=True)
+    match_id = models.CharField(max_length=16, db_index=True)

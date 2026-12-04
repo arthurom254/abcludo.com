@@ -13,7 +13,7 @@ CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "http://localhost:
 INSTALLED_APPS = [
     "daphne", "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "channels", "accounts", "ledger", "game",
+    "channels", "accounts", "ledger", "game","phone_inbox"
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -72,4 +72,11 @@ LUDO = {
     "DISCONNECT_GRACE": 6,     # seconds before a bot covers a dropped player
     "ABANDON": 600,            # nobody connected this long: cancel and refund (until then the game just waits)
     "DICE_HOLD": 1.8, "CUT_HOLD": 2.6, "PASS_HOLD": 1.0, "START_COUNT": 3, "OVER_KEEP": 45,
+}
+PHONE_INBOX = {
+    "SECRET": os.environ.get("PHONE_INBOX_SECRET", "y_FDSKhi6yJFlpRaltZUy_wH3MfwIWLC9C5rGDlr9e8"),  # required, same secret as on the phone
+    # optional (defaults shown):
+    # "DUPLICATE_STATUS": 200,                 # keep 2xx; non-2xx makes the phone retry
+    # "MAX_BODY_BYTES": 65536,
+    "HEARTBEAT_REQUIRES_SIGNATURE": False,
 }

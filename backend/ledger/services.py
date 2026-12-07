@@ -68,7 +68,7 @@ def request_buy(user, coins, payment_ref=""):
     # serialises one user's requests on databases with row locks; the cap is a soft limit elsewhere
     list(Account.objects.select_for_update().filter(code=f"user:{user.pk}"))
     if BuyRequest.objects.filter(user=user, status=BuyRequest.PENDING).count() >= limits["max_pending"]:
-        raise BuyRefused("You already have pending purchases, wait for them to be approved")
+        raise BuyRefused(f"You already have {limits['max_pending']} pending purchases")
     tx = post(f"buy:{uuid.uuid4().hex}", "buy",
               {"mint": -coins, f"user:{user.pk}": coins}, pending=True)
     return BuyRequest.objects.create(user=user, coins=coins, price_kes=coins * settings.COIN_PRICE_KES, payment_ref=str(payment_ref)[:40], tx=tx)

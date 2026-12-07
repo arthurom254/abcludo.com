@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 
 from . import services
-from .models import Account, BuyRequest, Entry, Transaction
+from .models import Account, BuyRequest, Entry, Transaction, MpesaSendMoneyCallback
 
 
 class ReadOnly(admin.ModelAdmin):
@@ -53,3 +53,9 @@ class TransactionAdmin(ReadOnly):
 class AccountAdmin(ReadOnly):
     list_display = ("code", "balance", "allow_negative")
     search_fields = ("code",)
+
+
+@admin.register(MpesaSendMoneyCallback)
+class MpesaSendMoneyCallbackAdmin(ReadOnly):
+    list_display = ("transaction_id", "name", "amount", "balance", "is_grok")
+    search_fields = ("transaction_id","name", "phone_number")

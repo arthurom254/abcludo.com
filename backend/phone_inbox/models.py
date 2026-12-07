@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils import timezone
 
+from phone_inbox.security import make_digest
+
 
 class Message(models.Model):
     """One SMS. `digest` = sha256(sender + message) and is unique."""
@@ -18,6 +20,11 @@ class Message(models.Model):
 
     def __str__(self) -> str:
         return f"{self.sender}: {self.body[:40]}"
+
+    def save(self, *args, **kwargs):
+        if  not self.digest:
+            self.digest = make_digest(self.sender, self.body)
+        return super().save(*args, **kwargs)
 
 
 class Heartbeat(models.Model):

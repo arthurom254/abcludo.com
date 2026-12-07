@@ -49,3 +49,27 @@ class BuyRequest(models.Model):
     tx = models.OneToOneField(Transaction, on_delete=models.PROTECT, related_name="buy_request")
     created = models.DateTimeField(auto_now_add=True)
     decided_at = models.DateTimeField(null=True, blank=True)
+
+
+
+class MpesaSendMoneyCallback(models.Model):
+    message = models.OneToOneField(
+        "phone_inbox.Message", on_delete=models.CASCADE, related_name="mpesa_callback"
+    )
+    transaction_id = models.CharField(max_length=10, unique=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    balance = models.DecimalField(max_digits=14, decimal_places=2)
+    name = models.CharField(max_length=128)
+    phone_number = models.CharField(max_length=20)
+    transaction_at = models.DateTimeField(null=True, blank=True)
+    is_grok = models.BooleanField(
+        default=False, help_text="True (1) when the LLM fallback had to parse it"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.transaction_id}: {self.amount} from {self.name}"
+    

@@ -1,6 +1,6 @@
 import Segmented from "./Segmented";
 
-const STAKES = [1, 2, 5, 10];
+const STAKES = [20, 50, 100];
 const MINUTES = [3, 5, 10];
 
 /** Basic: players and stake. Advanced (folded away): classic or quick, its length and, for friends, custom values. */
@@ -19,7 +19,7 @@ export default function MatchOptions({ value, onChange, coins, friends }) {
       <details className="advanced">
         <summary>Advanced</summary>
         <Segmented label="Game" value={value.mode} onChange={set("mode")} options={[{ value: "classic", label: "Classic" }, { value: "quick", label: "Quick" }]} />
-        {value.mode === "quick" && (
+        {value.mode === "quick" && friends && (
           <Segmented label="Quick length (minutes)" value={value.minutes} onChange={(v) => onChange({ ...value, minutes: v, minutesCustom: "" })} options={MINUTES.map((n) => ({ value: n, label: n }))} />
         )}
         {friends && (

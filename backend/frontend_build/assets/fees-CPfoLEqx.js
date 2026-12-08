@@ -1,0 +1,1 @@
+var e=(e,{feePercent:t,feeMin:n})=>Math.max(n,Math.ceil(Number((e*t/100).toFixed(6)))),t=(t,n,r)=>{let i=e(t,n);return{fee:i,net:t-i,kes:(t-i)*r}},n=e=>`Ksh ${Number(e).toLocaleString(`en-KE`)}`;export{t as n,n as t};

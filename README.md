@@ -12,10 +12,10 @@ daphne -p 8000 config.asgi:application  # single process: live rooms are held in
 cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /api /admin /ws to :8000
 ```
 
-Tests: `cd backend && python manage.py test` (41 tests: rules, ledger races, security, performance, websocket flows, restart restore).
+Tests: `cd backend && python manage.py test` (112 tests: rules, ledger races, security, performance, websocket flows, restart restore, M-Pesa SMS parsing, deposits by code, withdrawals).
 
 Optional Redis: `REDIS_URL=redis://localhost:6379/0` switches the channel layer to Redis and mirrors room state there (the database stays the record; the newer copy wins on boot).
-Settings worth knowing: `SIGNUP_COINS` (free coins on register), `COIN_PRICE_KES`, `BUY_LIMITS`, and the `LUDO` dict (stakes, quick length, turn timeout, disconnect grace, rake).
+Settings worth knowing: `SIGNUP_COINS` (free coins on register), `COIN_PRICE_KES`, `BUY_LIMITS`, `WITHDRAW` (limits and fee, see below), and the `LUDO` dict (stakes, quick length, turn timeout, disconnect grace, rake).
 
 ## Coins and games
 
@@ -23,7 +23,13 @@ Settings worth knowing: `SIGNUP_COINS` (free coins on register), `COIN_PRICE_KES
 * **Stake**: pick Free or 1/2/5/10 coins in the lobby, or create a private room with any stake and share its code or link. A room starts when it is full; no bots unless someone disconnects.
 * Stakes move into a per-match escrow account when you join (refunded if you leave before the start or the room is cancelled). The winner takes the whole pot, e.g. 4 players at 1 coin: winner receives 4 (net +3). A quick-match tie splits the pot. `RAKE_PERCENT` (default 0) can pay the house.
 * **Free** games touch no coins and add no points.
-* **Buy coins**: Profile → Request coins creates a *pending* transaction (legs recorded, balances untouched). An admin opens **Admin → Buy requests**, picks rows and runs *Mark selected pending purchases as complete* (or reject). Only the first decision wins, so double clicks and two admins cannot credit twice.
+* **Buy coins**: Profile → Deposit creates a *pending* request priced at `COIN_PRICE_KES` per coin (legs recorded, balances untouched). The player sends that amount by M-Pesa and submits the transaction code. The phone forwards the M-Pesa SMS to `phone_inbox`, which stores a `MpesaSendMoneyCallback`; the coins are credited when the code and the SMS meet, in either order:
+  * the sender in the SMS (`0742***882`) is compared with a mask of the submitting player's own number, so nobody can use somebody else's code; the amount must equal the request's price; a code works once (the SMS is linked one-to-one to the request).
+  * Anything the checks refuse stays pending, and **Admin → Buy requests → Mark selected pending purchases as complete** still works as a manual fallback. Only the first decision wins, so double clicks, two admins or an SMS racing an admin cannot credit twice.
+* **Withdraw**: Profile → Withdraw. The requested coins move from the player's `user:<id>` account into their `withdraw:<id>` account (*awaiting payment*): they cannot be staked or withdrawn again. The fee is only taken when we pay.
+  * **Paid**: when we send the money, M-Pesa texts the phone "Ksh470.00 sent to NAME 0742123882 …". `ledger.services.complete_withdrawal(callback)` checks the number is a registered player's, that the player has a withdrawal awaiting payment for exactly that amount, and that the SMS is not older than the request; it links the SMS to the request and pays out (coins leave the platform, the fee goes to `house`). Masked numbers never complete a withdrawal.
+  * **Returned**: **Admin → Withdraw requests → Return the coins…** gives every coin back, fee included. *Mark as paid* is there for money you sent by other means. Same first-decision-wins rule.
+  * **Settings** (`WITHDRAW`): `MIN`, `MAX` (per request), `DAILY_MAX` (rolling 24 h, paid and awaiting requests count, returned ones do not), `MAX_PENDING`, `FEE_PERCENT` (rounded up to a whole coin) and `FEE_MIN`. `GET /api/terms` serves them (public), and the **Terms & conditions** page (`/terms`, linked from the Withdraw tab) and the withdraw form read everything from there.
 * Every money movement is a balanced double-entry transaction with an idempotency key. Account balances are cached and updated by single conditional `UPDATE`s, so they cannot overdraw even under concurrent requests (tested with threads).
 
 ## Game rules and behaviour

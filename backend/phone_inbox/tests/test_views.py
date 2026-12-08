@@ -8,6 +8,9 @@ from phone_inbox.security import sign
 from phone_inbox.signals import message_received
 
 SECRET = "test-secret"
+# These tests exercise the app on its own: they must not depend on where the project mounts it
+# (/api/phone/254/) or on the project's real secret / heartbeat settings.
+isolated = override_settings(ROOT_URLCONF="phone_inbox.tests.urls", PHONE_INBOX={"SECRET": SECRET})
 SMS = {"from": "CRASHGAME", "text": "Round 5 crashed at 2.31x",
        "sentStamp": "1760000000000", "receivedStamp": 1760000001000, "sim": "sim1"}
 
@@ -19,6 +22,7 @@ class ClientMixin:
         return self.client.post(path, data=body, content_type="application/json", headers=headers)
 
 
+@isolated
 class ReceiveTests(ClientMixin, TestCase):
     def test_created_on_base_and_sms_paths(self):
         for path, sms in (("/phone/", SMS), ("/phone/sms/", {**SMS, "text": "other"})):
@@ -83,6 +87,7 @@ class ReceiveTests(ClientMixin, TestCase):
         self.assertEqual(self.send({**SMS, "text": "Ushindi 🎉 \"quoted\"\nline2"}).status_code, 201)
 
 
+@isolated
 class SignalTests(ClientMixin, TestCase):
     def test_signal_fires_once_for_new_message_only(self):
         seen = []
@@ -104,6 +109,7 @@ class SignalTests(ClientMixin, TestCase):
         self.assertEqual(res.status_code, 201)
 
 
+@isolated
 class HeartbeatTests(ClientMixin, TestCase):
     def test_signed_heartbeat_updates_single_row(self):
         for _ in range(2):
@@ -125,6 +131,7 @@ class HeartbeatTests(ClientMixin, TestCase):
         self.assertEqual(res.status_code, 200)
 
 
+@isolated
 class CheckTests(TestCase):
     def ids(self):
         return {c.id for c in run_checks()}

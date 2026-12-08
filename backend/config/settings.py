@@ -26,6 +26,7 @@ MIDDLEWARE = [
 ]
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True,
+    "DIRS": [BASE_DIR / "templates"],  # index.html, written by `npm run build` in frontend/
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request", "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages"]},
@@ -36,6 +37,7 @@ AUTH_USER_MODEL = "accounts.User"
 USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "static"
+STATICFILES_DIRS = [d for d in [BASE_DIR / "frontend_build"] if d.is_dir()]
 WHITENOISE_USE_FINDERS = DEBUG
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -59,24 +61,15 @@ SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 
 # --- coins (ledger app) ---
 SIGNUP_COINS = int(os.environ.get("SIGNUP_COINS", 10))  # free coins on register
-COIN_PRICE_KES = 1  # price of one coin
+COIN_PRICE_KES = 10  # price of one coin
 BUY_LIMITS = {"min": 1, "max": 10000, "max_pending": 3}
 # Withdrawals. Every number the terms page and the profile form show comes from here (coins unless the name says KES).
-# WITHDRAW = {
-#     "MIN": 10,           # least coins in one withdrawal
-#     "MAX": 10000,         # most coins in one withdrawal
-#     "DAILY_MAX": 20000,  # most coins a player can request in any rolling 24 hours (paid, awaiting, not returned ones)
-#     "MAX_PENDING": 2,    # requests that may be awaiting payment at once
-#     "FEE_PERCENT": 10,    # platform fee, % of the coins withdrawn, rounded up to a whole coin
-#     "FEE_MIN": 1,        # ...but never less than this many coins
-# }
-
 WITHDRAW = {
-    "MIN": 500,           # least coins in one withdrawal
-    "MAX": 10000,         # most coins in one withdrawal
-    "DAILY_MAX": 20000,  # most coins a player can request in any rolling 24 hours (paid, awaiting, not returned ones)
+    "MIN": 10,           # least coins in one withdrawal
+    "MAX": 5000,         # most coins in one withdrawal
+    "DAILY_MAX": 10000,  # most coins a player can request in any rolling 24 hours (paid, awaiting, not returned ones)
     "MAX_PENDING": 2,    # requests that may be awaiting payment at once
-    "FEE_PERCENT": 10,    # platform fee, % of the coins withdrawn, rounded up to a whole coin
+    "FEE_PERCENT": 5,    # platform fee, % of the coins withdrawn, rounded up to a whole coin
     "FEE_MIN": 1,        # ...but never less than this many coins
 }
 

@@ -3,7 +3,7 @@ from django.test import Client, TestCase, override_settings
 from ledger import services
 
 from .models import User
-from .phone import normalize
+from .phone import mask, normalize, same_phone
 
 
 class PhoneTests(TestCase):
@@ -12,6 +12,23 @@ class PhoneTests(TestCase):
             self.assertRegex(normalize(raw), r"^254[17]\d{8}$")
         for raw in ("", None, "12345", "0212345678", "+1555123456"):
             self.assertIsNone(normalize(raw))
+
+    def test_mask_is_the_way_mpesa_hides_a_number(self):
+        for raw in ("0742123882", "+254 742 123 882", "254742123882", "0742***882"):
+            self.assertEqual(mask(raw), "0742***882")
+        self.assertEqual(mask("0112345678"), "0112***678")
+        for raw in ("", None, "12345", "0212345678", "0742**882"):
+            self.assertIsNone(mask(raw))
+
+    def test_same_phone_compares_masked_numbers_by_mask_and_full_numbers_exactly(self):
+        me = "254742123882"
+        self.assertTrue(same_phone(me, "0742***882"))
+        self.assertTrue(same_phone(me, "0742123882"))
+        self.assertFalse(same_phone(me, "0742***881"))  # last three differ
+        self.assertFalse(same_phone(me, "0743***882"))  # first four differ
+        self.assertFalse(same_phone(me, "0742123883"))  # a full number must match all of it
+        self.assertFalse(same_phone(me, None))
+        self.assertFalse(same_phone(None, "0742***882"))
 
 
 @override_settings(SIGNUP_COINS=10)

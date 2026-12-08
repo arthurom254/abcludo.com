@@ -30,7 +30,7 @@ def me_json(user):
     from game.models import Seat  # checked first at sign-in: does this player have a live game to go back to?
 
     return {"id": user.pk, "nickname": user.nickname, "phone": user.phone, "coins": ledger.balance(f"user:{user.pk}"),
-            "game": Seat.objects.filter(user_id=user.pk).exists()}
+            "awaiting": ledger.awaiting(user.pk), "game": Seat.objects.filter(user_id=user.pk).exists()}
 
 
 @require_http_methods(["GET"])

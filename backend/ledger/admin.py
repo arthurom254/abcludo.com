@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 
 from . import services
-from .models import Account, BuyRequest, Entry, Transaction, MpesaSendMoneyCallback
+from .models import Account, BuyRequest, Entry, MpesaSendMoneyCallback, Transaction, WithdrawRequest
 
 
 class ReadOnly(admin.ModelAdmin):
@@ -17,7 +17,7 @@ class ReadOnly(admin.ModelAdmin):
 
 @admin.register(BuyRequest)
 class BuyRequestAdmin(ReadOnly):
-    list_display = ("id", "user", "coins", "price_kes", "payment_ref", "status", "created", "decided_at")
+    list_display = ("id", "user", "coins", "price_kes", "payment_ref", "status", "callback", "created", "decided_at")
     list_filter = ("status",)
     search_fields = ("user__phone", "payment_ref")
     actions = ["complete", "reject"]
@@ -31,6 +31,24 @@ class BuyRequestAdmin(ReadOnly):
     def reject(self, request, queryset):
         done = sum(services.decide_buy(pk, False) for pk in queryset.values_list("pk", flat=True))
         self.message_user(request, f"{done} rejected", messages.SUCCESS)
+
+
+@admin.register(WithdrawRequest)
+class WithdrawRequestAdmin(ReadOnly):
+    list_display = ("id", "user", "coins", "fee", "payout_kes", "phone", "status", "callback", "created", "decided_at")
+    list_filter = ("status",)
+    search_fields = ("user__phone", "phone", "callback__transaction_id")
+    actions = ["paid", "return_coins"]
+
+    @admin.action(description="Mark selected awaiting withdrawals as paid (without an SMS: you sent the money yourself)")
+    def paid(self, request, queryset):
+        done = sum(services.decide_withdraw(pk, True) for pk in queryset.values_list("pk", flat=True))
+        self.message_user(request, f"{done} marked paid, {queryset.count() - done} already decided", messages.SUCCESS)
+
+    @admin.action(description="Return the coins of selected awaiting withdrawals to the players")
+    def return_coins(self, request, queryset):
+        done = sum(services.decide_withdraw(pk, False) for pk in queryset.values_list("pk", flat=True))
+        self.message_user(request, f"{done} returned, {queryset.count() - done} already decided", messages.SUCCESS)
 
 
 class EntryInline(admin.TabularInline):
@@ -57,5 +75,6 @@ class AccountAdmin(ReadOnly):
 
 @admin.register(MpesaSendMoneyCallback)
 class MpesaSendMoneyCallbackAdmin(ReadOnly):
-    list_display = ("transaction_id", "name", "amount", "balance", "is_grok")
-    search_fields = ("transaction_id","name", "phone_number")
+    list_display = ("transaction_id", "direction", "name", "phone_number", "amount", "balance", "is_grok", "transaction_at")
+    list_filter = ("direction", "is_grok")
+    search_fields = ("transaction_id", "name", "phone_number")

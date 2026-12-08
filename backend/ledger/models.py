@@ -47,15 +47,46 @@ class BuyRequest(models.Model):
     payment_ref = models.CharField(max_length=40, blank=True)  # e.g. the M-Pesa code the user paid with
     status = models.CharField(max_length=10, default=PENDING, db_index=True)
     tx = models.OneToOneField(Transaction, on_delete=models.PROTECT, related_name="buy_request")
+    # the M-Pesa SMS that paid for it; one-to-one, so a payment can only ever credit one request
+    callback = models.OneToOneField("MpesaSendMoneyCallback", null=True, blank=True, on_delete=models.PROTECT, related_name="buy_request")
     created = models.DateTimeField(auto_now_add=True)
     decided_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def transaction_id(self):
+        return self.payment_ref
+
+
+class WithdrawRequest(models.Model):
+    """Coins held in the player's `withdraw:<id>` account while we pay them. PENDING = awaiting payment."""
+
+    PENDING, COMPLETED, REJECTED = "pending", "completed", "rejected"
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="withdraw_requests")
+    coins = models.PositiveIntegerField()  # everything held, fee included
+    fee = models.PositiveIntegerField(default=0)  # platform fee in coins, only taken when the payout is made
+    payout_kes = models.PositiveIntegerField()  # what we send: (coins - fee) * price of a coin
+    phone = models.CharField(max_length=12)  # the player's number when they asked; the payout goes here
+    status = models.CharField(max_length=10, default=PENDING, db_index=True)
+    hold_tx = models.OneToOneField(Transaction, on_delete=models.PROTECT, related_name="withdraw_request")
+    # the outgoing "sent to" SMS that proved we paid; one-to-one so one SMS completes one withdrawal
+    callback = models.OneToOneField("MpesaSendMoneyCallback", null=True, blank=True, on_delete=models.PROTECT, related_name="withdraw_request")
+    created = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        return f"withdraw #{self.pk}: {self.coins} coins ({self.status})"
 
 
 
 class MpesaSendMoneyCallback(models.Model):
+    """One parsed M-Pesa SMS. `phone_number` is always the OTHER party: who paid us (IN, often masked)
+    or who we paid (OUT, shown in full)."""
+
+    IN, OUT = "in", "out"
     message = models.OneToOneField(
         "phone_inbox.Message", on_delete=models.CASCADE, related_name="mpesa_callback"
     )
+    direction = models.CharField(max_length=3, default=IN, choices=[(IN, "Received"), (OUT, "Sent")], db_index=True)
     transaction_id = models.CharField(max_length=10, unique=True)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     balance = models.DecimalField(max_digits=14, decimal_places=2)
@@ -71,5 +102,4 @@ class MpesaSendMoneyCallback(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
-        return f"{self.transaction_id}: {self.amount} from {self.name}"
-    
+        return f"{self.transaction_id}: {self.amount} {'from' if self.direction == self.IN else 'to'} {self.name}"

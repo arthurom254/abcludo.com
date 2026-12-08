@@ -59,8 +59,26 @@ SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 
 # --- coins (ledger app) ---
 SIGNUP_COINS = int(os.environ.get("SIGNUP_COINS", 10))  # free coins on register
-COIN_PRICE_KES = 10  # price of one coin
+COIN_PRICE_KES = 1  # price of one coin
 BUY_LIMITS = {"min": 1, "max": 10000, "max_pending": 3}
+# Withdrawals. Every number the terms page and the profile form show comes from here (coins unless the name says KES).
+# WITHDRAW = {
+#     "MIN": 10,           # least coins in one withdrawal
+#     "MAX": 10000,         # most coins in one withdrawal
+#     "DAILY_MAX": 20000,  # most coins a player can request in any rolling 24 hours (paid, awaiting, not returned ones)
+#     "MAX_PENDING": 2,    # requests that may be awaiting payment at once
+#     "FEE_PERCENT": 10,    # platform fee, % of the coins withdrawn, rounded up to a whole coin
+#     "FEE_MIN": 1,        # ...but never less than this many coins
+# }
+
+WITHDRAW = {
+    "MIN": 500,           # least coins in one withdrawal
+    "MAX": 10000,         # most coins in one withdrawal
+    "DAILY_MAX": 20000,  # most coins a player can request in any rolling 24 hours (paid, awaiting, not returned ones)
+    "MAX_PENDING": 2,    # requests that may be awaiting payment at once
+    "FEE_PERCENT": 10,    # platform fee, % of the coins withdrawn, rounded up to a whole coin
+    "FEE_MIN": 1,        # ...but never less than this many coins
+}
 
 # --- game app ---
 LUDO = {

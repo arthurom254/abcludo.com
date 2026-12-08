@@ -4,7 +4,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 
-const target = process.env.API ?? "http://localhost:8000";
+const target = process.env.API ?? "https://abcludo.com";
 const proxy = { "/ws": { target, ws: true }, "/api": target, "/admin": target, "/static": target };
 
 // `npm run build` puts the files Django serves as static in backend/frontend_build (STATICFILES_DIRS) and

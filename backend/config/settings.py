@@ -89,7 +89,7 @@ COIN_PRICE_KES = 1  # price of one coin
 BUY_LIMITS = {"min": 1, "max": 10000, "max_pending": 3}
 # Withdrawals. Every number the terms page and the profile form show comes from here (coins unless the name says KES).
 WITHDRAW = {
-    "MIN": 500,           # least coins in one withdrawal
+    "MIN": 40,           # least coins in one withdrawal
     "MAX": 5000,         # most coins in one withdrawal
     "DAILY_MAX": 10000,  # most coins a player can request in any rolling 24 hours (paid, awaiting, not returned ones)
     "MAX_PENDING": 2,    # requests that may be awaiting payment at once
@@ -115,3 +115,16 @@ PHONE_INBOX = {
     # "MAX_BODY_BYTES": 65536,
     "HEARTBEAT_REQUIRES_SIGNATURE": False,
 }
+
+
+
+# Internationalization
+# https://docs.djangoproject.com/en/5.1/topics/i18n/
+
+LANGUAGE_CODE = 'en-us'
+
+TIME_ZONE = 'Africa/Nairobi'
+
+USE_I18N = True
+
+USE_TZ = True

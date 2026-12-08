@@ -7,3 +7,4 @@ redis>=5.0          # optional: set REDIS_URL to use it
 channels-redis>=4.2 # optional: only needed with REDIS_URL
 fakeredis>=2.20     # tests only
 openai>=1.40        # M-Pesa SMS fallback parser (only called when the regex parser cannot read a message)
+python-dotenv==1.2.4

@@ -10,7 +10,7 @@ import { ksh, quote } from "../lib/fees";
 import "../payment-modal.css";
 
 export const Route = createFileRoute("/profile")({ component: Profile });
-const OWNER_PHONE = "254796556108";
+const OWNER_PHONE = "254769556108";
 const pretty = (p) => `+${p.slice(0, 3)} ${p.slice(3, 6)} ${p.slice(6, 9)} ${p.slice(9)}`;
 
 const local = (p) => (p ? `0${p.slice(3, 6)} ${p.slice(6, 9)} ${p.slice(9)}` : "—");

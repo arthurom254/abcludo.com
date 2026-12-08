@@ -1,9 +1,11 @@
 import os
 import sys
 from pathlib import Path
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
+load_dotenv()
+SECRET_KEY = os.environ.get("SECRET_KEY", "*f7i!NldwuVdk+Na=7&e4fed8a812a0479ce0483c06bb7e04c46d650d337241482a048921a64b3160ad21v6CG8$Ux^&$Qz-Mj=j+")
 DEBUG = os.environ.get("DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 REDIS_URL = os.environ.get("REDIS_URL", "")
@@ -41,10 +43,32 @@ STATICFILES_DIRS = [d for d in [BASE_DIR / "frontend_build"] if d.is_dir()]
 WHITENOISE_USE_FINDERS = DEBUG
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-DATABASES = {"default": {
-    "ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3",
-    "OPTIONS": {"timeout": 30}, "TEST": {"NAME": BASE_DIR / "test.sqlite3"},
-}}
+
+
+IS_TESTING = "test" in sys.argv
+
+if IS_TESTING:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "test.sqlite3",
+            "OPTIONS": {"timeout": 30},
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("DB_NAME", ""),
+            "USER": os.environ.get("DB_USER", ""),
+            "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+            "HOST": os.environ.get("DB_HOST", "localhost"),
+            "PORT": os.environ.get("DB_PORT", "5432"),
+            "CONN_MAX_AGE": 60,
+        }
+    }
+
+
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 CHANNEL_LAYERS = {"default": (
     {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [REDIS_URL]}}
@@ -60,12 +84,12 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 
 # --- coins (ledger app) ---
-SIGNUP_COINS = int(os.environ.get("SIGNUP_COINS", 10))  # free coins on register
-COIN_PRICE_KES = 10  # price of one coin
+SIGNUP_COINS = int(os.environ.get("SIGNUP_COINS", 0))  # free coins on register
+COIN_PRICE_KES = 1  # price of one coin
 BUY_LIMITS = {"min": 1, "max": 10000, "max_pending": 3}
 # Withdrawals. Every number the terms page and the profile form show comes from here (coins unless the name says KES).
 WITHDRAW = {
-    "MIN": 10,           # least coins in one withdrawal
+    "MIN": 500,           # least coins in one withdrawal
     "MAX": 5000,         # most coins in one withdrawal
     "DAILY_MAX": 10000,  # most coins a player can request in any rolling 24 hours (paid, awaiting, not returned ones)
     "MAX_PENDING": 2,    # requests that may be awaiting payment at once

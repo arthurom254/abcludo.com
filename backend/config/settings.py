@@ -99,7 +99,7 @@ WITHDRAW = {
 
 # --- game app ---
 LUDO = {
-    "STAKES": [1, 2, 5, 10], "MAX_STAKE": 1000, "RAKE_PERCENT": 0,
+    "STAKES": [20, 50, 100], "MAX_STAKE": 1000, "RAKE_PERCENT": 0,
     "QUICK_SECONDS": 300,      # default length of a quick match (played time, paused time does not count)
     "QUICK_OVERTIME": 30,       # seconds added each time a quick match ends level
     "QUICK_MINUTES": [3, 5, 10], "MAX_QUICK_MINUTES": 30,  # public choices / the most a private room may pick

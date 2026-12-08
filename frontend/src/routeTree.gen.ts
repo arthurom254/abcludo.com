@@ -14,6 +14,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ReferRouteImport } from './routes/refer'
 import { Route as RoomRouteImport } from './routes/room'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const RoomRoute = RoomRouteImport.update({
   path: '/room',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinCodeRoute = JoinCodeRouteImport.update({
   id: '/join/$code',
   path: '/join/$code',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/refer': typeof ReferRoute
   '/room': typeof RoomRoute
+  '/terms': typeof TermsRoute
   '/join/$code': typeof JoinCodeRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/refer': typeof ReferRoute
   '/room': typeof RoomRoute
+  '/terms': typeof TermsRoute
   '/join/$code': typeof JoinCodeRoute
 }
 export interface FileRoutesById {
@@ -70,15 +78,24 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/refer': typeof ReferRoute
   '/room': typeof RoomRoute
+  '/terms': typeof TermsRoute
   '/join/$code': typeof JoinCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/profile' | '/refer' | '/room' | '/join/$code'
+  fullPaths:
+    '/' | '/auth' | '/profile' | '/refer' | '/room' | '/terms' | '/join/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/profile' | '/refer' | '/room' | '/join/$code'
+  to: '/' | '/auth' | '/profile' | '/refer' | '/room' | '/terms' | '/join/$code'
   id:
-    '__root__' | '/' | '/auth' | '/profile' | '/refer' | '/room' | '/join/$code'
+    | '__root__'
+    | '/'
+    | '/auth'
+    | '/profile'
+    | '/refer'
+    | '/room'
+    | '/terms'
+    | '/join/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,6 +104,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   ReferRoute: typeof ReferRoute
   RoomRoute: typeof RoomRoute
+  TermsRoute: typeof TermsRoute
   JoinCodeRoute: typeof JoinCodeRoute
 }
 
@@ -127,6 +145,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoomRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/join/$code': {
       id: '/join/$code'
       path: '/join/$code'
@@ -143,6 +168,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   ReferRoute: ReferRoute,
   RoomRoute: RoomRoute,
+  TermsRoute: TermsRoute,
   JoinCodeRoute: JoinCodeRoute,
 }
 export const routeTree = rootRouteImport

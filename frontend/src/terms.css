@@ -1,0 +1,8 @@
+/* Terms & conditions. Uses the theme's .page, .card, .hint and refer.css's list look; only the figures table is new. */
+.terms-figures { margin: 0; display: grid; gap: 8px; }
+.terms-figures > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.terms-figures dt { font-size: .9rem; font-weight: 700; }
+.terms-figures dd { margin: 0; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.terms-figures dd small { display: block; font-weight: 600; opacity: .7; }
+.terms-notes { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: .92rem; line-height: 1.4; -webkit-user-select: text; user-select: text; }
+.terms-example { margin: 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; font-size: .9rem; line-height: 1.4; }

@@ -84,8 +84,7 @@ export default function AuthScreen() {
           </div>
 
           <div className="auth-visual-footer">
-            <span>♟ Made for friends, powered by fun.</span>
-            <span>© ABCLudo</span>
+            <span>Powered by betafrix.com</span>
           </div>
         </div>
       </section>

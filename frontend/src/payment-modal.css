@@ -45,3 +45,4 @@ button.row-item:active { background: #f3e6cf; transform: scale(.985); }
 .txt em { font-style: normal; font-size: .85rem; }
 .txt em::first-letter { text-transform: uppercase; }
 .chev { flex: none; opacity: .45; }
+.hint a { color: var(--brown); font-weight: 700; }

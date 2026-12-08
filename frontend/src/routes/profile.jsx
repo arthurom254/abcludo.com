@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import "pesaqr";
 import Avatar from "../components/Avatar";
 import Button from "../components/Button";
 import PageTop from "../components/PageTop";
 import { useAuth } from "../hooks/useAuth";
 import { api } from "../lib/api";
+import { ksh, quote } from "../lib/fees";
 import "../payment-modal.css";
 
 export const Route = createFileRoute("/profile")({ component: Profile });
-const OWNER_PHONE = "254712345678";
+const OWNER_PHONE = "254796556108";
 const pretty = (p) => `+${p.slice(0, 3)} ${p.slice(3, 6)} ${p.slice(6, 9)} ${p.slice(9)}`;
 
 const local = (p) => (p ? `0${p.slice(3, 6)} ${p.slice(6, 9)} ${p.slice(9)}` : "—");
@@ -24,11 +25,15 @@ const Chevron = () => (
   </svg>
 );
 
+const WITHDRAW_LABEL = { pending: "Awaiting payment", completed: "Paid", rejected: "Returned" };
+
 function Row({ kind, r, onOpen }) {
   const label =
     kind === "deposit" && r.status === "pending"
       ? r.transactionId ? "Pending · code sent" : "Pending · tap to pay"
-      : r.status;
+      : kind === "withdraw"
+        ? `${WITHDRAW_LABEL[r.status] ?? r.status}${r.status !== "rejected" && r.payoutKes != null ? ` · ${ksh(r.payoutKes)}` : ""}`
+        : r.status;
   const inner = (
     <>
       <span className="lead" aria-hidden="true">{kind === "deposit" ? "↓" : "↑"}</span>
@@ -76,6 +81,9 @@ function ScaledQR({ size = 224, ...props }) {
 }
 
 function PaymentModal({ request, onClose, onSubmitted }) {
+  const { user } = useAuth();
+  const kes = request.priceKes ?? request.coins; // what to send, in Ksh: the server prices the coins
+  const [result, setResult] = useState(null);
   const [copied, setCopied] = useState("");
   const [code, setCode] = useState(request.transactionId || "");
   const [error, setError] = useState("");
@@ -113,7 +121,7 @@ function PaymentModal({ request, onClose, onSubmitted }) {
     setError("");
     setBusy(true);
     api("buy/confirm", { id: request.id, transactionId: code })
-      .then((d) => (onSubmitted(d.requests), setSent(true)))
+      .then((d) => (onSubmitted(d), setResult(d.request), setSent(true)))
       .catch((err) => setError(err.message))
       .finally(() => setBusy(false));
   };
@@ -129,29 +137,36 @@ function PaymentModal({ request, onClose, onSubmitted }) {
       >
         {sent ? (
           <>
-            <h2 id="pay-title">Code received</h2>
-            <p>
-              We got transaction <strong>{code}</strong> for <strong>{request.coins} coins</strong>. An admin will
-              confirm the payment and add your coins.
-            </p>
+            <h2 id="pay-title">{result?.status === "completed" ? "Payment confirmed" : "Code received"}</h2>
+            {result?.status === "completed" ? (
+              <p>
+                We received <strong>{ksh(kes)}</strong> (transaction <strong>{code}</strong>). <strong>{request.coins} coins</strong> have
+                been added to your balance.
+              </p>
+            ) : (
+              <p>
+                We have transaction <strong>{code}</strong> for <strong>{request.coins} coins</strong>. They are added to your balance
+                automatically as soon as the payment confirmation reaches us.
+              </p>
+            )}
             <Button className="wide" onClick={onClose}>Done</Button>
           </>
         ) : (
           <>
             <h2 id="pay-title">Complete your payment</h2>
             <p>
-              Send <strong>{request.coins}</strong> with M-Pesa, then enter the transaction code from the confirmation
-              SMS below.
+              Send <strong>{ksh(kes)}</strong> with M-Pesa for <strong>{request.coins} coins</strong>, then enter the transaction
+              code from the confirmation SMS below.
             </p>
 
             <div className="pay-grid">
               <div className="qr">
                 {OWNER_PHONE && (
                   <ScaledQR
-                    key={request.coins}
+                    key={kes}
                     type="phone"
                     phoneNumber={localRaw(OWNER_PHONE)}
-                    amount={String(request.coins)}
+                    amount={String(kes)}
                     size={224}
                   />
                 )}
@@ -169,8 +184,8 @@ function PaymentModal({ request, onClose, onSubmitted }) {
                 <div>
                   <dt>Amount</dt>
                   <dd>
-                    <span className="num">{request.coins}</span>
-                    <button type="button" className="copy" onClick={() => copy("amount", request.coins)}>
+                    <span className="num">{kes}</span>
+                    <button type="button" className="copy" onClick={() => copy("amount", kes)}>
                       {copied === "amount" ? "Copied" : "Copy"}
                     </button>
                   </dd>
@@ -184,7 +199,7 @@ function PaymentModal({ request, onClose, onSubmitted }) {
                 <li>Open the M-Pesa app, STK, or dial <strong>*334#</strong>.</li>
                 <li>Choose <strong>Send Money</strong>.</li>
                 <li>Enter the number <strong>{local(OWNER_PHONE)}</strong>.</li>
-                <li>Enter the amount: <strong>{request.coins}</strong>.</li>
+                <li>Enter the amount: <strong>{kes}</strong>.</li>
                 <li>Enter your M-Pesa PIN and confirm.</li>
               </ol>
             </div>
@@ -203,6 +218,7 @@ function PaymentModal({ request, onClose, onSubmitted }) {
                   maxLength={10}
                 />
               </label>
+              <p className="hint">Use the code of a payment sent from, {user ? pretty(user.phone) : "the number you registered with"}.</p>
               {error && <p className="error" role="alert">{error}</p>}
               <div className="btn-row">
                 <Button disabled={busy}>{request.transactionId ? "Update code" : "Submit code"}</Button>
@@ -222,6 +238,7 @@ function Profile() {
   const [tab, setTab] = useState("deposit");
   const [requests, setRequests] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
+  const [info, setInfo] = useState(null); // limits, coin price and what is awaiting payment, from the server's settings
   const [coins, setCoins] = useState("10");
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
@@ -233,7 +250,7 @@ function Profile() {
 
   useEffect(() => void (refresh(), api("buy").then((d) => setRequests(d.requests))), [refresh]);
   useEffect(() => {
-    if (tab === "withdraw") api("withdraw").then((d) => setWithdrawals(d.requests)).catch(() => {});
+    if (tab === "withdraw") api("withdraw").then((d) => (setWithdrawals(d.requests), setInfo(d))).catch(() => {});
   }, [tab]);
   if (!user) return null;
 
@@ -256,12 +273,17 @@ function Profile() {
     const n = Number(amount);
     if (!n) return setWError("Enter how many coins to withdraw.");
     if (n > user.coins) return setWError(`You only have ${user.coins} coins.`);
+    if (info && n < info.limits.min) return setWError(`The minimum withdrawal is ${info.limits.min} coins.`);
+    if (info && n > info.limits.max) return setWError(`The most you can withdraw at once is ${info.limits.max} coins.`);
     setWBusy(true);
     api("withdraw", { coins: n })
-      .then((d) => (setWithdrawals(d.requests), setAmount(""), setWDone(true), refresh()))
+      .then((d) => (setWithdrawals(d.requests), setInfo(d), setAmount(""), setWDone(true), refresh()))
       .catch((err) => setWError(err.message))
       .finally(() => setWBusy(false));
   };
+
+  const n = Number(amount);
+  const preview = info && n >= info.limits.min && n <= info.limits.max ? quote(n, info.limits, info.coinPriceKes) : null;
 
   const switchTab = (t) => (setTab(t), setError(""), setWError(""), setWDone(false));
 
@@ -272,6 +294,7 @@ function Profile() {
         <Avatar name={user.nickname} size={84} />
         <h2>{user.nickname}</h2>
         <p className="coins"><strong>{user.coins}</strong> coins</p>
+        {user.awaiting > 0 && <p className="hint">{user.awaiting} more awaiting withdrawal payment</p>}
       </section>
 
       <section className="card">
@@ -293,10 +316,17 @@ function Profile() {
         ) : (
           <form className="form" onSubmit={withdraw}>
             <label>Pay out to<input value={pretty(user.phone)} readOnly /></label>
-            <label>Coins to withdraw<input inputMode="numeric" value={amount} placeholder={`Up to ${user.coins}`} onChange={(e) => (setWDone(false), setAmount(e.target.value.replace(/\D/g, "")))} /></label>
+            <label>Coins to withdraw<input inputMode="numeric" value={amount} placeholder={`Up to ${user.coins}`} onChange={(e) => (setWDone(false), setWError(""), setAmount(e.target.value.replace(/\D/g, "")))} /></label>
+            {info && (
+              <p className="hint">
+                Minimum {info.limits.min.toLocaleString("en-KE")} coins, up to {info.limits.max.toLocaleString("en-KE")} at once. Platform fee {info.limits.feePercent > 0 ? `${info.limits.feePercent}%${info.limits.feeMin ? ` (at least ${info.limits.feeMin})` : ""}` : `${info.limits.feeMin} coins`} on every withdrawal.
+              </p>
+            )}
+            {preview && <p className="hint">Fee {preview.fee} {preview.fee === 1 ? "coin" : "coins"}. You receive <strong>{ksh(preview.kes)}</strong>.</p>}
             {wError && <p className="error" role="alert">{wError}</p>}
-            {wDone && <p className="ok" role="status">Withdrawal requested. Its status will update below.</p>}
+            {wDone && <p className="ok" role="status">Withdrawal requested. Its coins are held as awaiting payment until it is paid or returned.</p>}
             <Button disabled={wBusy}>Request withdrawal</Button>
+            <p className="hint">By requesting a withdrawal you agree to the <Link to="/terms">terms &amp; conditions</Link>.</p>
           </form>
         )}
       </section>
@@ -328,7 +358,7 @@ function Profile() {
       )}
 
       <Button variant="ghost" className="wide" onClick={() => logout().then(() => navigate({ to: "/auth" }))}>Sign out</Button>
-      {paying && <PaymentModal request={paying} onClose={closeModal} onSubmitted={setRequests} />}
+      {paying && <PaymentModal request={paying} onClose={closeModal} onSubmitted={(d) => (setRequests(d.requests), refresh())} />}
     </main>
   );
 }

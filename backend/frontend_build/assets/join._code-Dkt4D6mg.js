@@ -1,1 +1,0 @@
-import{d as e,f as t,m as n,p as r,t as i}from"./index-cZ4MhrL5.js";var a=n(r()),o=t();function s(){let{code:t}=i.useParams(),n=e();return(0,a.useEffect)(()=>{sessionStorage.setItem(`join`,t.toUpperCase()),n({to:`/`})},[t,n]),(0,o.jsx)(`p`,{className:`splash`,children:`Joining room…`})}export{s as component};

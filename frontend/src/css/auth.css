@@ -1,6 +1,5 @@
 .auth-page {
-  min-height: 100dvh;
-  max-height: 100dvh;
+  height: 100dvh;
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
   background: var(--paper);
@@ -11,15 +10,14 @@
 
 .auth-visual {
   position: relative;
-  min-height: 100dvh;
-  padding: 40px clamp(28px, 6vw, 90px);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  padding: clamp(18px, 4vh, 40px) clamp(28px, 6vw, 90px);
   color: #fff8ea;
   background:
-    linear-gradient(
-      145deg,
-      rgba(45, 24, 10, .88),
-      rgba(75, 38, 14, .72)
-    ),
+    linear-gradient(145deg, rgba(45, 24, 10, .88), rgba(75, 38, 14, .72)),
     var(--wood);
   overflow: hidden;
 }
@@ -50,7 +48,8 @@
 .auth-visual-content {
   position: relative;
   z-index: 1;
-  min-height: calc(100dvh - 80px);
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -58,25 +57,18 @@
 .auth-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 1.5rem;
-  font-weight: 900;
-  letter-spacing: -.5px;
+  flex-shrink: 0;
 }
 
-.brand-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-  background: rgba(255,255,255,.15);
-  font-size: 1.5rem;
+.auth-brand img {
+  width: clamp(100px, 20vh, 200px);
+  height: auto;
 }
 
 .auth-hero {
+  flex-shrink: 0;
   margin-top: auto;
-  padding-top: 55px;
+  padding-top: clamp(8px, 3vh, 55px);
 }
 
 .hero-tag,
@@ -89,10 +81,10 @@
 }
 
 .auth-hero h1 {
-  margin: 18px 0;
-  font-size: clamp(2.8rem, 5vw, 5rem);
+  margin: clamp(8px, 2vh, 18px) 0;
+  font-size: clamp(1.9rem, min(5vw, 8.5vh), 5rem);
   line-height: 1.04;
-  letter-spacing: -3px;
+  letter-spacing: -2px;
 }
 
 .auth-hero h1 span {
@@ -101,24 +93,25 @@
 
 .auth-hero p {
   max-width: 380px;
+  margin: 0;
   color: rgba(255,248,234,.75);
-  font-size: 1.05rem;
-  line-height: 1.8;
+  font-size: clamp(.85rem, 1.9vh, 1.05rem);
+  line-height: 1.7;
 }
 
-/* Decorative Ludo board */
+/* Decorative Ludo board: shrinks to whatever space is left */
 
 .auth-board-art {
   display: grid;
   place-items: center;
   flex: 1;
-  min-height: 280px;
-  padding: 25px 0;
+  min-height: 0;
+  padding: clamp(8px, 2vh, 25px) 0;
 }
 
 .art-board {
   position: relative;
-  width: min(100%, 310px);
+  width: min(100%, 310px, 36vh);
   aspect-ratio: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -138,14 +131,15 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   place-items: center;
-  padding: 14px;
-  gap: 10px;
+  padding: 14%;
+  gap: 8%;
   border-radius: 10px;
 }
 
 .art-home i {
-  width: 24px;
-  height: 24px;
+  width: 100%;
+  max-width: 24px;
+  aspect-ratio: 1;
   border: 5px solid rgba(255,255,255,.85);
   border-radius: 50%;
   background: rgba(0,0,0,.12);
@@ -163,35 +157,36 @@
   top: 50%;
   display: grid;
   place-items: center;
-  width: 65px;
-  height: 65px;
+  width: 21%;
+  aspect-ratio: 1;
   border: 4px solid #fff8ea;
   border-radius: 50%;
   background: #b0703a;
   color: #fff;
-  font-size: 2rem;
+  font-size: clamp(1.2rem, 3.5vh, 2rem);
   transform: translate(-50%, -50%);
   box-shadow: 0 4px 10px rgba(0,0,0,.2);
 }
 
 .art-die {
   position: absolute;
-  right: -22px;
-  top: -25px;
+  right: -7%;
+  top: -8%;
   display: grid;
   place-items: center;
-  width: 65px;
-  height: 65px;
+  width: 21%;
+  aspect-ratio: 1;
   border: 3px solid #d9ad70;
   border-radius: 15px;
   background: #fff8ea;
   color: #a34d32;
-  font-size: 2.5rem;
+  font-size: clamp(1.4rem, 4.5vh, 2.5rem);
   transform: rotate(15deg);
   box-shadow: 0 8px 20px rgba(0,0,0,.3);
 }
 
 .auth-visual-footer {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   gap: 10px;
@@ -204,9 +199,11 @@
 .auth-form-side {
   display: grid;
   place-items: center;
-  min-height: 100dvh;
-  padding: 80px 35px;
+  height: 100dvh;
+  min-height: 0;
+  padding: clamp(12px, 3vh, 40px) 35px;
   background: var(--paper);
+  overflow: hidden;
 }
 
 .auth-form-container {
@@ -218,38 +215,39 @@
 }
 
 .auth-heading {
-  margin-bottom: 35px;
+  margin-bottom: clamp(12px, 3.5vh, 35px);
 }
 
 .auth-heading h2 {
-  margin: 14px 0 9px;
+  margin: clamp(6px, 1.5vh, 14px) 0 clamp(4px, 1vh, 9px);
   color: var(--ink);
-  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-size: clamp(1.5rem, min(3vw, 4.5vh), 2.4rem);
   letter-spacing: -1px;
 }
 
 .auth-heading p {
   margin: 0;
   color: #92765a;
-  line-height: 1.6;
+  font-size: clamp(.8rem, 1.8vh, 1rem);
+  line-height: 1.5;
 }
 
 .auth-form {
   display: grid;
-  gap: 21px;
+  gap: clamp(8px, 2.2vh, 21px);
 }
 
 .auth-form label {
   display: grid;
-  gap: 9px;
+  gap: clamp(4px, 1vh, 9px);
   color: var(--ink);
-  font-size: .88rem;
+  font-size: clamp(.78rem, 1.7vh, .88rem);
   font-weight: 800;
 }
 
 .auth-form input {
   width: 100%;
-  min-height: 52px;
+  min-height: clamp(38px, 6.5vh, 52px);
   padding: 0 15px;
   border: 1px solid rgba(90,50,10,.2);
   border-radius: 11px;
@@ -271,7 +269,7 @@
 
 .auth-form .btn {
   width: 100%;
-  min-height: 54px;
+  min-height: clamp(40px, 6.8vh, 54px);
   margin-top: 5px;
   border-radius: 11px;
   background: var(--brown);
@@ -285,12 +283,43 @@
   box-shadow: 0 8px 20px rgba(110,65,25,.25);
 }
 
+.auth-form .btn:disabled {
+  opacity: .7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.auth-form .auth-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(.78rem, 1.7vh, .88rem);
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.auth-form .auth-check input {
+  flex-shrink: 0;
+  width: 20px;
+  min-height: 0;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--brown);
+  cursor: pointer;
+}
+
+.auth-form .error {
+  margin: 0;
+  font-size: .85rem;
+}
+
 .auth-switch {
   margin: 0;
   text-align: center;
   color: #92765a;
   font-size: .9rem;
-  padding-bottom: 20px;
 }
 
 .auth-switch button {
@@ -300,19 +329,27 @@
   font-weight: 900;
   margin-left: 5px;
   padding: 5px;
+  cursor: pointer;
 }
 
-.auth-bottom {
-  margin-top: 65px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  color: #a18a70;
-  font-size: .8rem;
-  text-align: center;
+/* VERY SHORT SCREENS: drop non-essential text */
+
+@media (max-height: 620px) {
+  .auth-hero p,
+  .auth-visual-footer {
+    display: none;
+  }
 }
 
-.auth-bottom span {
-  margin-right: 5px;
+@media (max-height: 520px) {
+  .auth-heading p,
+  .mobile-brand {
+    display: none;
+  }
+
+  .auth-board-art {
+    display: none;
+  }
 }
 
 /* RESPONSIVE */
@@ -327,40 +364,24 @@
   }
 
   .auth-form-side {
-    min-height: 100dvh;
-    padding: 35px 24px;
+    padding: clamp(12px, 3vh, 35px) 24px;
   }
 
   .mobile-brand {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 9px;
-    margin-bottom: 65px;
-    color: var(--ink);
-    font-size: 1.5rem;
-    font-weight: 900;
+    margin-bottom: clamp(10px, 4vh, 50px);
   }
 
-  .mobile-brand span {
-    font-size: 1.8rem;
-  }
-
-  .auth-heading {
-    margin-bottom: 30px;
-  }
-
-  .auth-bottom {
-    margin-top: 55px;
+  .mobile-brand img {
+    width: clamp(90px, 16vh, 150px);
+    height: auto;
   }
 }
 
 @media (max-width: 380px) {
   .auth-form-side {
-    padding: 25px 18px;
-  }
-
-  .mobile-brand {
-    margin-bottom: 45px;
+    padding: 14px 18px;
   }
 }

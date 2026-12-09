@@ -1,0 +1,1 @@
+import{o as e}from"./index-Bqro68pi.js";var t=e;export{t as component};

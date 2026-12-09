@@ -14,6 +14,7 @@ export default function AuthScreen() {
     phone: "",
     nickname: "",
     password: "",
+    ageConfirmed: false,
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,9 +26,18 @@ export default function AuthScreen() {
   const set = (key) => (e) =>
     setForm((prev) => ({ ...prev, [key]: e.target.value }));
 
+  const toggleAge = (e) =>
+    setForm((prev) => ({ ...prev, ageConfirmed: e.target.checked }));
+
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (signup && !form.ageConfirmed) {
+      setError("You must confirm that you are 18 or older to create an account.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -45,7 +55,6 @@ export default function AuthScreen() {
       <section className="auth-visual">
         <div className="auth-visual-content">
           <div className="auth-brand">
-            
             <img width={200} src={LOGO} alt="ABC Ludo Logo" />
           </div>
 
@@ -156,11 +165,23 @@ export default function AuthScreen() {
               />
             </label>
 
+            {signup && (
+              <label className="auth-check">
+                <input
+                  type="checkbox"
+                  checked={form.ageConfirmed}
+                  onChange={toggleAge}
+                  required
+                />
+                <span>I confirm that I am 18 years or older.</span>
+              </label>
+            )}
+
             {error && (
               <p className="error" role="alert">{error}</p>
             )}
 
-            <Button>
+            <Button disabled={loading}>
               {loading
                 ? "Please wait..."
                 : signup

@@ -1,0 +1,1 @@
+import{a as e,d as t,f as n,m as r,n as i,p as a}from"./index-Bqro68pi.js";var o=r(a()),s=n();function c(){let{state:n,ready:r}=e(),a=t();return(0,o.useEffect)(()=>void(r&&!n&&a({to:`/`})),[r,n,a]),n?(0,s.jsx)(i,{}):(0,s.jsx)(`p`,{className:`splash`,children:`Reconnecting…`})}export{c as component};

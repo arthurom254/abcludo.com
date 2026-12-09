@@ -1,1 +1,0 @@
-import{f as e,u as t}from"./index-cZ4MhrL5.js";var n=e();function r({title:e,back:r}){return(0,n.jsxs)(`header`,{className:`top`,children:[r?(0,n.jsx)(t,{to:r,children:`‹ Back`}):(0,n.jsx)(`span`,{}),(0,n.jsx)(`h1`,{children:e}),(0,n.jsx)(`span`,{})]})}export{r as t};
